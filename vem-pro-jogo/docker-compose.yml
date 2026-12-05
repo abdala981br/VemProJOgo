@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vem_pro_jogo_pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vem_pro_jogo
+      POSTGRES_USER: unesp_admin
+      POSTGRES_PASSWORD: unesp_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./database/postgres/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/postgres/02_regras_negocio.sql:/docker-entrypoint-initdb.d/02_regras_negocio.sql:ro
+      - ./database/postgres/03_seed.sql:/docker-entrypoint-initdb.d/03_seed.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U unesp_admin -d vem_pro_jogo"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:

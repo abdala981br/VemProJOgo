@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vem pro Jogo — Quadras UNESP</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!-- Tela de login (bloqueia o sistema até autenticar) -->
+  <div id="tela-login" class="login-fundo">
+    <div class="login-caixa">
+      <div class="login-marca">
+        <h1>Vem pro Jogo</h1>
+        <p>Agendamento das Quadras da UNESP</p>
+      </div>
+
+      <form id="form-login" class="form-grid">
+        <div class="campo">
+          <label for="login-identificador">Login, e-mail ou RA</label>
+          <input type="text" id="login-identificador" autocomplete="username" placeholder="ex: secretaria" required>
+        </div>
+        <div class="campo">
+          <label for="login-senha">Senha</label>
+          <input type="password" id="login-senha" autocomplete="current-password" placeholder="••••••••" required>
+        </div>
+        <div id="login-erro" class="alerta alerta-err" hidden></div>
+        <button type="submit" class="btn btn-pri btn-bloco">Entrar no sistema</button>
+      </form>
+
+      <div class="login-presets">
+        <h3>Contas presetadas para demonstração</h3>
+        <p class="dica">Clique em uma conta para preencher o login automaticamente.</p>
+        <div id="login-presets-lista" class="login-presets-lista"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-shell" hidden>
+  <header class="topo">
+    <div class="container topo-conteudo">
+      <div>
+        <h1>Vem pro Jogo</h1>
+        <p>Sistema de Agendamento das Quadras da UNESP</p>
+      </div>
+      <div class="topo-direita">
+        <div class="usuario-topo">
+          <div>
+            <strong id="usuario-nome">—</strong>
+            <span id="usuario-detalhe" class="dica-clara">—</span>
+          </div>
+          <button type="button" class="btn btn-sair" id="btn-logout">Sair</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="menu">
+    <div class="container menu-lista">
+      <button class="menu-btn active" data-tab="agenda">Agenda</button>
+      <button class="menu-btn" data-tab="nova-reserva">Nova Reserva</button>
+      <button class="menu-btn" data-tab="reservas">Reservas</button>
+      <button class="menu-btn" data-tab="quadras">Quadras e Equipamentos</button>
+      <button class="menu-btn" data-tab="admin" data-admin-only>Painel Admin</button>
+      <button class="menu-btn" data-tab="sql" data-admin-only>Consultas SQL</button>
+    </div>
+  </nav>
+
+  <main class="container principal">
+    <div id="mensagem-alerta" class="alerta" hidden></div>
+
+    <!-- ABA 1: AGENDA -->
+    <section id="tab-agenda" class="secao active">
+      <div class="caixa">
+        <div class="caixa-topo">
+          <h2>Agenda do Dia</h2>
+          <div class="linha-acoes">
+            <label for="agenda-data">Data:</label>
+            <input type="date" id="agenda-data">
+            <button type="button" class="btn btn-sec" id="btn-hoje">Hoje</button>
+            <button type="button" class="btn btn-pri" data-ir-tab="nova-reserva">+ Nova Reserva</button>
+          </div>
+        </div>
+
+        <div class="filtros-agenda">
+          <div class="campo-filtro">
+            <label for="agenda-filtro-quadra">Quadra</label>
+            <select id="agenda-filtro-quadra">
+              <option value="">Todas as quadras</option>
+            </select>
+          </div>
+          <div class="campo-filtro">
+            <label for="agenda-filtro-modalidade">Modalidade</label>
+            <select id="agenda-filtro-modalidade">
+              <option value="">Todas as modalidades</option>
+            </select>
+          </div>
+          <div class="campo-filtro">
+            <label for="agenda-filtro-prioridade">Prioridade</label>
+            <select id="agenda-filtro-prioridade">
+              <option value="">Todas</option>
+              <option value="P1">P1 — Alta</option>
+              <option value="P2">P2 — Média</option>
+              <option value="P3">P3 — Livre</option>
+            </select>
+          </div>
+          <div class="campo-filtro">
+            <label for="agenda-filtro-status">Status</label>
+            <select id="agenda-filtro-status">
+              <option value="">Todos</option>
+              <option value="confirmada">Confirmada</option>
+              <option value="pendente">Pendente</option>
+              <option value="concluida">Concluída</option>
+              <option value="cancelada">Cancelada</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-sec" id="btn-limpar-agenda">Limpar filtros</button>
+          <span id="resumo-agenda-filtros" class="dica"></span>
+        </div>
+
+        <div class="tabela-resp">
+          <table class="tabela" id="tabela-agenda">
+            <thead>
+              <tr>
+                <th>Horário</th>
+                <th>Quadra</th>
+                <th>Modalidade</th>
+                <th>Solicitante</th>
+                <th>Prioridade</th>
+                <th>Participantes</th>
+                <th>Equipamentos</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-agenda"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="caixa">
+        <h2>Regras de Prioridade e Resumo das Quadras</h2>
+        <p class="texto-apoio">
+          <strong>P1 (Alta):</strong> Aulas e disciplinas (docentes) •
+          <strong>P2 (Média):</strong> Projetos de extensão •
+          <strong>P3 (Livre):</strong> Uso recreativo gratuito por ordem de chegada.
+        </p>
+        <div class="tabela-resp">
+          <table class="tabela">
+            <thead>
+              <tr>
+                <th>Quadra</th>
+                <th>Total</th>
+                <th>P1</th>
+                <th>P2</th>
+                <th>P3</th>
+                <th>Confirmadas</th>
+                <th>Pendentes</th>
+                <th>Concluídas</th>
+                <th>Canceladas</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-stats"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: NOVA RESERVA -->
+    <section id="tab-nova-reserva" class="secao">
+      <div class="caixa form-estreito">
+        <h2>Solicitar Reserva de Quadra</h2>
+        <p class="texto-apoio">O sistema valida compatibilidade física da quadra, capacidade, prioridade e disponibilidade dos equipamentos.</p>
+
+        <form id="form-reserva" class="form-grid">
+          <div class="campo">
+            <label for="res-usuario">Usuário (Solicitante)</label>
+            <select id="res-usuario" required></select>
+            <small id="info-usuario" class="dica"></small>
+          </div>
+
+          <div class="campo-duplo">
+            <div class="campo">
+              <label for="res-modalidade">Modalidade Esportiva</label>
+              <select id="res-modalidade" required></select>
+            </div>
+
+            <div class="campo">
+              <label for="res-prioridade">Prioridade</label>
+              <select id="res-prioridade" required>
+                <option value="P3" selected>P3 - Livre (Uso Recreativo)</option>
+                <option value="P2">P2 - Média (Projeto de Extensão)</option>
+                <option value="P1">P1 - Alta (Aula / Disciplina - Docentes)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="campo">
+            <label for="res-quadra">Quadra (filtrada por compatibilidade)</label>
+            <select id="res-quadra" required></select>
+          </div>
+
+          <div class="campo-quatro">
+            <div class="campo">
+              <label for="res-data">Data</label>
+              <input type="date" id="res-data" required>
+            </div>
+            <div class="campo">
+              <label for="res-inicio">Hora Início</label>
+              <input type="time" id="res-inicio" value="15:00" required>
+            </div>
+            <div class="campo">
+              <label for="res-fim">Hora Fim</label>
+              <input type="time" id="res-fim" value="16:30" required>
+            </div>
+            <div class="campo">
+              <label for="res-participantes">Participantes</label>
+              <input type="number" id="res-participantes" min="1" value="10" required>
+            </div>
+          </div>
+
+          <div class="campo">
+            <label>Equipamentos de Apoio desta Quadra (Gratuito)</label>
+            <div id="lista-equip-reserva" class="lista-equip"></div>
+          </div>
+
+          <div id="status-disponibilidade" class="alerta alerta-info">
+            Selecione os dados para verificar disponibilidade.
+          </div>
+
+          <div class="linha-acoes">
+            <button type="submit" class="btn btn-pri">Confirmar Reserva</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ABA 3: RESERVAS -->
+    <section id="tab-reservas" class="secao">
+      <div class="caixa">
+        <div class="caixa-topo">
+          <h2>Todas as Reservas</h2>
+          <div class="linha-acoes">
+            <input type="date" id="flt-data" title="Filtrar por data">
+            <select id="flt-quadra"><option value="">Todas as quadras</option></select>
+            <select id="flt-prioridade">
+              <option value="">Todas prioridades</option>
+              <option value="P1">P1 - Alta</option>
+              <option value="P2">P2 - Média</option>
+              <option value="P3">P3 - Livre</option>
+            </select>
+            <select id="flt-status">
+              <option value="">Todos os status</option>
+              <option value="confirmada">Confirmada</option>
+              <option value="pendente">Pendente</option>
+              <option value="concluida">Concluída</option>
+              <option value="cancelada">Cancelada</option>
+            </select>
+            <button type="button" class="btn btn-sec" id="btn-limpar-filtros">Limpar</button>
+          </div>
+        </div>
+
+        <div class="tabela-resp">
+          <table class="tabela">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Data</th>
+                <th>Horário</th>
+                <th>Quadra</th>
+                <th>Modalidade</th>
+                <th>Solicitante</th>
+                <th>Prio.</th>
+                <th>Equipamentos</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-reservas"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: QUADRAS E EQUIPAMENTOS -->
+    <section id="tab-quadras" class="secao">
+      <div class="caixa">
+        <h2>Quadras Cadastradas</h2>
+        <div class="tabela-resp">
+          <table class="tabela">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nome da Quadra</th>
+                <th>Cobertura</th>
+                <th>Capacidade</th>
+                <th>Modalidades Suportadas (N:N)</th>
+                <th>Status</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-quadras"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="caixa">
+        <h2>Equipamentos de Apoio</h2>
+        <div class="tabela-resp">
+          <table class="tabela">
+            <thead>
+              <tr>
+                <th>Quadra</th>
+                <th>Equipamento</th>
+                <th>Qtd. Disponível</th>
+                <th>Estado de Conservação</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-equipamentos"></tbody>
+          </table>
+        </div>
+
+        <hr class="divisor">
+        <h3>Adicionar Novo Equipamento</h3>
+        <form id="form-equipamento" class="form-inline">
+          <select id="eq-quadra" required></select>
+          <input type="text" id="eq-nome" placeholder="Nome do equipamento" required>
+          <input type="number" id="eq-qtd" min="0" value="2" style="width:90px" required>
+          <select id="eq-estado" required>
+            <option value="novo">Novo</option>
+            <option value="bom" selected>Bom</option>
+            <option value="regular">Regular</option>
+            <option value="manutencao">Manutenção</option>
+          </select>
+          <button type="submit" class="btn btn-pri">Adicionar</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ABA 7: PAINEL ADMINISTRATIVO -->
+    <section id="tab-admin" class="secao">
+      <div class="caixa">
+        <div class="caixa-topo">
+          <div>
+            <h2>Painel da Administração (Secretaria)</h2>
+            <p class="texto-apoio">
+              Visão central para aprovar pedidos, agendar em nome de qualquer usuário,
+              remarcar reservas e controlar perfis, prioridades e acessos.
+            </p>
+          </div>
+          <button type="button" class="btn btn-pri" data-ir-tab="nova-reserva">+ Agendar em nome de usuário</button>
+        </div>
+        <div class="resumo-linha" id="admin-kpis"></div>
+
+        <h3>Pedidos Pendentes de Aprovação</h3>
+        <div class="tabela-resp">
+          <table class="tabela">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Data</th>
+                <th>Horário</th>
+                <th>Quadra</th>
+                <th>Modalidade</th>
+                <th>Solicitante</th>
+                <th>Prio.</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-admin-pendentes"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="caixa">
+        <div class="caixa-topo">
+          <div>
+            <h2>Usuários, Perfis e Prioridade dos Pedidos</h2>
+            <p class="texto-apoio">
+              O perfil <strong>admin</strong> libera este painel e todas as operações.
+              A <strong>prioridade</strong> é aplicada automaticamente aos pedidos do usuário
+              (P1 para docentes, P2 para servidores/projetos e P3 para uso livre).
+            </p>
+          </div>
+          <div class="linha-acoes">
+            <label for="admin-filtro-vinculo">Vínculo:</label>
+            <select id="admin-filtro-vinculo">
+              <option value="">Todos</option>
+              <option value="docente">Docentes</option>
+              <option value="servidor">Servidores</option>
+              <option value="aluno">Alunos</option>
+            </select>
+            <button type="button" class="btn btn-sec" id="btn-recarregar-admin">Atualizar</button>
+          </div>
+        </div>
+        <div class="tabela-resp">
+          <table class="tabela">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Usuário</th>
+                <th>Vínculo</th>
+                <th>Login</th>
+                <th>Perfil</th>
+                <th>Prioridade</th>
+                <th>Ativo</th>
+                <th>Reservas</th>
+                <th>Senha</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-admin-usuarios"></tbody>
+          </table>
+        </div>
+
+        <hr class="divisor">
+        <h3>Cadastrar usuário com acesso ao sistema</h3>
+        <form id="form-admin-usuario" class="form-grid">
+          <div class="campo-duplo">
+            <div class="campo">
+              <label for="adm-nome">Nome completo</label>
+              <input type="text" id="adm-nome" required>
+            </div>
+            <div class="campo">
+              <label for="adm-email">E-mail institucional</label>
+              <input type="email" id="adm-email" placeholder="nome@unesp.br" required>
+            </div>
+          </div>
+          <div class="campo-quatro">
+            <div class="campo">
+              <label for="adm-ra">RA / Matrícula</label>
+              <input type="text" id="adm-ra" required>
+            </div>
+            <div class="campo">
+              <label for="adm-vinculo">Vínculo</label>
+              <select id="adm-vinculo" required>
+                <option value="aluno">Aluno</option>
+                <option value="docente">Docente</option>
+                <option value="servidor">Servidor</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="adm-login">Login de acesso</label>
+              <input type="text" id="adm-login" placeholder="ex: joao.silva" required>
+            </div>
+            <div class="campo">
+              <label for="adm-senha">Senha inicial</label>
+              <input type="text" id="adm-senha" value="unesp123" required>
+            </div>
+          </div>
+          <div class="campo-duplo">
+            <div class="campo">
+              <label for="adm-perfil">Perfil de acesso</label>
+              <select id="adm-perfil" required>
+                <option value="usuario">Usuário comum</option>
+                <option value="admin">Administrador / Secretaria</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="adm-prioridade">Prioridade padrão dos pedidos</label>
+              <select id="adm-prioridade" required>
+                <option value="P3">P3 — Livre</option>
+                <option value="P2">P2 — Média</option>
+                <option value="P1">P1 — Alta (docentes)</option>
+              </select>
+            </div>
+          </div>
+          <div class="linha-acoes">
+            <button type="submit" class="btn btn-pri">Cadastrar com acesso</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ABA 6: CONSULTAS SQL -->
+    <section id="tab-sql" class="secao">
+      <div class="caixa">
+        <div class="caixa-topo">
+          <h2>Consultas SQL (Banco Relacional - 7 Tabelas)</h2>
+          <button type="button" class="btn btn-sec" id="btn-reset-demo">Restaurar Base Demo</button>
+        </div>
+        <p class="texto-apoio" id="resumo-tabelas"></p>
+
+        <div class="botoes-sql" id="botoes-sql"></div>
+
+        <div class="campo" style="margin-top:12px">
+          <label for="sql-input">Consulta SQL (SELECT):</label>
+          <textarea id="sql-input" rows="4" class="sql-area"></textarea>
+        </div>
+        <div class="linha-acoes" style="margin-top:8px">
+          <button type="button" class="btn btn-pri" id="btn-executar-sql">Executar Consulta</button>
+          <span id="sql-status" class="dica"></span>
+        </div>
+
+        <div class="tabela-resp" id="sql-resultado" style="margin-top:12px"></div>
+      </div>
+    </section>
+  </main>
+  </div><!-- /app-shell -->
+
+  <!-- Modal de edição de reserva (admin) -->
+  <div id="modal-reserva" class="modal-fundo" hidden>
+    <div class="modal-caixa">
+      <div class="caixa-topo">
+        <h2>Editar Reserva <span id="modal-res-id"></span></h2>
+        <button type="button" class="btn btn-sec btn-mini" id="modal-fechar">Fechar</button>
+      </div>
+      <form id="form-editar-reserva" class="form-grid">
+        <div class="campo-duplo">
+          <div class="campo">
+            <label for="modal-quadra">Quadra</label>
+            <select id="modal-quadra" required></select>
+          </div>
+          <div class="campo">
+            <label for="modal-modalidade">Modalidade</label>
+            <select id="modal-modalidade" required></select>
+          </div>
+        </div>
+        <div class="campo-quatro">
+          <div class="campo">
+            <label for="modal-data">Data</label>
+            <input type="date" id="modal-data" required>
+          </div>
+          <div class="campo">
+            <label for="modal-inicio">Hora Início</label>
+            <input type="time" id="modal-inicio" required>
+          </div>
+          <div class="campo">
+            <label for="modal-fim">Hora Fim</label>
+            <input type="time" id="modal-fim" required>
+          </div>
+          <div class="campo">
+            <label for="modal-participantes">Participantes</label>
+            <input type="number" id="modal-participantes" min="1" required>
+          </div>
+        </div>
+        <div class="campo-duplo">
+          <div class="campo">
+            <label for="modal-prioridade">Prioridade</label>
+            <select id="modal-prioridade" required>
+              <option value="P3">P3 — Livre</option>
+              <option value="P2">P2 — Média</option>
+              <option value="P1">P1 — Alta (docentes)</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="modal-status">Status</label>
+            <select id="modal-status" required>
+              <option value="confirmada">Confirmada</option>
+              <option value="pendente">Pendente</option>
+              <option value="concluida">Concluída</option>
+              <option value="cancelada">Cancelada</option>
+            </select>
+          </div>
+        </div>
+        <div class="campo" id="modal-equip-info"></div>
+        <label class="check-linha">
+          <input type="checkbox" id="modal-remover-equips">
+          Remover equipamentos vinculados (necessário ao trocar de quadra)
+        </label>
+        <div class="linha-acoes">
+          <button type="submit" class="btn btn-pri">Salvar alterações</button>
+          <span class="dica">A reserva é revalidada pelo banco antes de salvar.</span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
